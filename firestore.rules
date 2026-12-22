@@ -1,0 +1,361 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Shared hardened helper primitives ----
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isVerifiedOwner(uid) {
+      return isVerified() && request.auth.uid == uid;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidFY(fy) {
+      return fy is string && fy in ['2025-26', '2024-25'];
+    }
+
+    function isValidRegimeOutcome(val) {
+      return val is string && val in ['old', 'new', 'equal', 'incomparable'];
+    }
+
+    function isValidNonNegativeNum(val) {
+      return val is number && val >= 0 && val <= 10000000000;
+    }
+
+    function isValidOptString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    // ---- Entity Validation Blueprints ----
+    function isValidNotifications(notif) {
+      return notif is map
+        && notif.keys().hasOnly(['filingReminders', 'deductionUpdates', 'regimeAlerts', 'reportReady'])
+        && (!('filingReminders' in notif) || notif.filingReminders is bool)
+        && (!('deductionUpdates' in notif) || notif.deductionUpdates is bool)
+        && (!('regimeAlerts' in notif) || notif.regimeAlerts is bool)
+        && (!('reportReady' in notif) || notif.reportReady is bool);
+    }
+
+    function isValidUserProfile(data, pathUserId) {
+      return data.keys().hasAll(['uid', 'fullName', 'email', 'profileStatus', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'fullName', 'email', 'phone', 'residentialStatus',
+          'dateOfBirth', 'profileStatus', 'theme', 'currency',
+          'financialYear', 'notifications', 'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && data.uid == request.auth.uid && data.uid == pathUserId
+        && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.profileStatus == 'active'
+        && isValidOptString(data, 'phone', 30)
+        && isValidOptString(data, 'dateOfBirth', 20)
+        && (!('residentialStatus' in data) || (data.residentialStatus is string && data.residentialStatus in ['resident', 'rnor', 'non-resident']))
+        && (!('theme' in data) || (data.theme is string && data.theme in ['light', 'dark', 'system']))
+        && (!('currency' in data) || data.currency == 'INR')
+        && (!('financialYear' in data) || isValidFY(data.financialYear))
+        && (!('notifications' in data) || isValidNotifications(data.notifications))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidIncomeDetails(data) {
+      return data.keys().hasAll([
+          'userId', 'financialYear', 'salaryIncome', 'basicSalary',
+          'dearnessAllowance', 'houseRentAllowance', 'specialAllowance',
+          'bonus', 'otherSalaryIncome', 'interestIncome', 'rentalIncome',
+          'businessIncome', 'professionalIncome', 'capitalGains',
+          'dividendIncome', 'otherIncome', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'financialYear', 'fullName', 'age', 'dateOfBirth',
+          'residentialStatus', 'taxpayerCategory', 'salaryIncome',
+          'basicSalary', 'dearnessAllowance', 'houseRentAllowance',
+          'specialAllowance', 'otherSalaryComponents', 'bonus',
+          'otherSalaryIncome', 'interestIncome', 'savingsAccountInterest',
+          'fixedDepositInterest', 'recurringDepositInterest', 'rentalIncome',
+          'businessIncome', 'professionalIncome', 'capitalGains',
+          'dividendIncome', 'otherIncome', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.userId) && data.userId == request.auth.uid
+        && isValidFY(data.financialYear)
+        && isValidOptString(data, 'fullName', 120)
+        && isValidOptString(data, 'dateOfBirth', 20)
+        && (!('age' in data) || (data.age is number && data.age >= 0 && data.age <= 130))
+        && (!('residentialStatus' in data) || (data.residentialStatus is string && data.residentialStatus in ['resident', 'rnor', 'non-resident']))
+        && (!('taxpayerCategory' in data) || (data.taxpayerCategory is string && data.taxpayerCategory in ['individual', 'senior', 'super-senior']))
+        && isValidNonNegativeNum(data.salaryIncome)
+        && isValidNonNegativeNum(data.basicSalary)
+        && isValidNonNegativeNum(data.dearnessAllowance)
+        && isValidNonNegativeNum(data.houseRentAllowance)
+        && isValidNonNegativeNum(data.specialAllowance)
+        && (!('otherSalaryComponents' in data) || isValidNonNegativeNum(data.otherSalaryComponents))
+        && isValidNonNegativeNum(data.bonus)
+        && isValidNonNegativeNum(data.otherSalaryIncome)
+        && isValidNonNegativeNum(data.interestIncome)
+        && (!('savingsAccountInterest' in data) || isValidNonNegativeNum(data.savingsAccountInterest))
+        && (!('fixedDepositInterest' in data) || isValidNonNegativeNum(data.fixedDepositInterest))
+        && (!('recurringDepositInterest' in data) || isValidNonNegativeNum(data.recurringDepositInterest))
+        && isValidNonNegativeNum(data.rentalIncome)
+        && isValidNonNegativeNum(data.businessIncome)
+        && isValidNonNegativeNum(data.professionalIncome)
+        && isValidNonNegativeNum(data.capitalGains)
+        && isValidNonNegativeNum(data.dividendIncome)
+        && isValidNonNegativeNum(data.otherIncome)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDeductions(data) {
+      return data.keys().hasAll([
+          'userId', 'financialYear', 'section80C', 'section80D',
+          'section80E', 'section80G', 'section80TTA', 'section24B',
+          'hraDetails', 'otherEligibleDeductions', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'financialYear', 'section80C', 'section80D',
+          'section80E', 'section80G', 'section80TTA', 'section24B',
+          'hraDetails', 'otherEligibleDeductions', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.userId) && data.userId == request.auth.uid
+        && isValidFY(data.financialYear)
+        && data.section80C is map && data.section80C.size() <= 10
+        && data.section80D is map && data.section80D.size() <= 10
+        && data.section80E is map && data.section80E.size() <= 5
+        && data.section80G is map && data.section80G.size() <= 5
+        && data.section80TTA is map && data.section80TTA.size() <= 5
+        && data.section24B is map && data.section24B.size() <= 6
+        && data.hraDetails is map && data.hraDetails.size() <= 10
+        && isValidNonNegativeNum(data.otherEligibleDeductions)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTaxCalculation(data, pathCalcId) {
+      return data.keys().hasAll([
+          'userId', 'calculationId', 'financialYear', 'grossTotalIncome',
+          'oldRegimeTax', 'newRegimeTax', 'recommendedRegime',
+          'taxableIncomeOldRegime', 'taxableIncomeNewRegime', 'calculationDate'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'calculationId', 'financialYear', 'assessmentYear',
+          'taxpayerName', 'grossTotalIncome', 'oldRegimeTax', 'newRegimeTax',
+          'recommendedRegime', 'taxableIncomeOldRegime',
+          'taxableIncomeNewRegime', 'potentialSavings', 'inputIncome',
+          'inputDeductions', 'calculationDate'
+        ])
+        && isValidId(data.userId) && data.userId == request.auth.uid
+        && isValidId(data.calculationId) && data.calculationId == pathCalcId
+        && isValidFY(data.financialYear)
+        && isValidOptString(data, 'assessmentYear', 20)
+        && isValidOptString(data, 'taxpayerName', 120)
+        && isValidNonNegativeNum(data.grossTotalIncome)
+        && isValidNonNegativeNum(data.oldRegimeTax)
+        && isValidNonNegativeNum(data.newRegimeTax)
+        && isValidRegimeOutcome(data.recommendedRegime)
+        && isValidNonNegativeNum(data.taxableIncomeOldRegime)
+        && isValidNonNegativeNum(data.taxableIncomeNewRegime)
+        && (!('potentialSavings' in data) || isValidNonNegativeNum(data.potentialSavings))
+        && (!('inputIncome' in data) || (data.inputIncome is map && data.inputIncome.size() <= 35))
+        && (!('inputDeductions' in data) || (data.inputDeductions is map && data.inputDeductions.size() <= 35))
+        && data.calculationDate is timestamp;
+    }
+
+    function isValidTaxReport(data, pathReportId) {
+      return data.keys().hasAll([
+          'userId', 'reportId', 'reportTitle', 'financialYear',
+          'reportType', 'reportContent', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'reportId', 'reportTitle', 'financialYear',
+          'reportType', 'reportContent', 'grossTotalIncome',
+          'oldRegimeTax', 'newRegimeTax', 'recommendedRegime',
+          'isSimulation', 'createdAt'
+        ])
+        && isValidId(data.userId) && data.userId == request.auth.uid
+        && isValidId(data.reportId) && data.reportId == pathReportId
+        && data.reportTitle is string && data.reportTitle.size() >= 1 && data.reportTitle.size() <= 160
+        && isValidFY(data.financialYear)
+        && data.reportType is string && data.reportType in ['optimisation', 'ai-summary', 'comparison']
+        && data.reportContent is string && data.reportContent.size() >= 1 && data.reportContent.size() <= 50000
+        && (!('grossTotalIncome' in data) || isValidNonNegativeNum(data.grossTotalIncome))
+        && (!('oldRegimeTax' in data) || isValidNonNegativeNum(data.oldRegimeTax))
+        && (!('newRegimeTax' in data) || isValidNonNegativeNum(data.newRegimeTax))
+        && (!('recommendedRegime' in data) || isValidRegimeOutcome(data.recommendedRegime))
+        && (!('isSimulation' in data) || data.isSimulation is bool)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAIConversation(data, pathConvId) {
+      return data.keys().hasAll([
+          'userId', 'conversationId', 'conversationTitle',
+          'messages', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'conversationId', 'conversationTitle',
+          'messages', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.userId) && data.userId == request.auth.uid
+        && isValidId(data.conversationId) && data.conversationId == pathConvId
+        && data.conversationTitle is string && data.conversationTitle.size() >= 1 && data.conversationTitle.size() <= 100
+        && data.messages is list
+        && data.messages.size() <= 80
+        && (data.messages.size() == 0 || data.messages[0] is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ---- Collection 1: users (PII strictly owner-only, no listing) ----
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'fullName', 'phone', 'residentialStatus', 'dateOfBirth',
+            'theme', 'currency', 'financialYear', 'notifications', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(userId) && isVerifiedOwner(userId);
+    }
+
+    // ---- Collection 2: incomeDetails ----
+    match /incomeDetails/{docId} {
+      allow get: if isValidId(docId) && isVerified() && existing().userId == request.auth.uid;
+      allow list: if isVerified() && existing().userId == request.auth.uid;
+      allow create: if isValidId(docId)
+        && isVerified()
+        && isValidIncomeDetails(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(docId)
+        && isVerified()
+        && isValidIncomeDetails(incoming())
+        && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().financialYear == existing().financialYear
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'fullName', 'age', 'dateOfBirth', 'residentialStatus',
+          'taxpayerCategory', 'salaryIncome', 'basicSalary',
+          'dearnessAllowance', 'houseRentAllowance', 'specialAllowance',
+          'otherSalaryComponents', 'bonus', 'otherSalaryIncome',
+          'interestIncome', 'savingsAccountInterest', 'fixedDepositInterest',
+          'recurringDepositInterest', 'rentalIncome', 'businessIncome',
+          'professionalIncome', 'capitalGains', 'dividendIncome',
+          'otherIncome', 'updatedAt'
+        ]);
+      allow delete: if isValidId(docId) && isVerified() && existing().userId == request.auth.uid;
+    }
+
+    // ---- Collection 3: deductions ----
+    match /deductions/{docId} {
+      allow get: if isValidId(docId) && isVerified() && existing().userId == request.auth.uid;
+      allow list: if isVerified() && existing().userId == request.auth.uid;
+      allow create: if isValidId(docId)
+        && isVerified()
+        && isValidDeductions(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(docId)
+        && isVerified()
+        && isValidDeductions(incoming())
+        && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().financialYear == existing().financialYear
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'section80C', 'section80D', 'section80E', 'section80G',
+          'section80TTA', 'section24B', 'hraDetails',
+          'otherEligibleDeductions', 'updatedAt'
+        ]);
+      allow delete: if isValidId(docId) && isVerified() && existing().userId == request.auth.uid;
+    }
+
+    // ---- Collection 4: taxCalculations (immutable history) ----
+    match /taxCalculations/{calculationId} {
+      allow get: if isValidId(calculationId) && isVerified() && existing().userId == request.auth.uid;
+      allow list: if isVerified() && existing().userId == request.auth.uid;
+      allow create: if isValidId(calculationId)
+        && isVerified()
+        && isValidTaxCalculation(incoming(), calculationId)
+        && incoming().calculationDate == request.time;
+      allow update: if false;
+      allow delete: if isValidId(calculationId) && isVerified() && existing().userId == request.auth.uid;
+    }
+
+    // ---- Collection 5: taxReports (immutable saved reports) ----
+    match /taxReports/{reportId} {
+      allow get: if isValidId(reportId) && isVerified() && existing().userId == request.auth.uid;
+      allow list: if isVerified() && existing().userId == request.auth.uid;
+      allow create: if isValidId(reportId)
+        && isVerified()
+        && isValidTaxReport(incoming(), reportId)
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(reportId) && isVerified() && existing().userId == request.auth.uid;
+    }
+
+    // ---- Collection 6: aiConversations ----
+    match /aiConversations/{conversationId} {
+      allow get: if isValidId(conversationId) && isVerified() && existing().userId == request.auth.uid;
+      allow list: if isVerified() && existing().userId == request.auth.uid;
+      allow create: if isValidId(conversationId)
+        && isVerified()
+        && isValidAIConversation(incoming(), conversationId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(conversationId)
+        && isVerified()
+        && isValidAIConversation(incoming(), conversationId)
+        && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().conversationId == existing().conversationId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['conversationTitle', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['messages', 'conversationTitle', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['messages', 'updatedAt'])
+        );
+      allow delete: if isValidId(conversationId) && isVerified() && existing().userId == request.auth.uid;
+    }
+  }
+}

@@ -1,0 +1,373 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated taxpayer profile and preferences stored under their Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Authentication UID."
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Display name of the taxpayer."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 200,
+          "description": "Registered email address."
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 30,
+          "description": "Optional phone number."
+        },
+        "residentialStatus": {
+          "type": "string",
+          "enum": ["resident", "rnor", "non-resident"],
+          "description": "Indian income tax residential status."
+        },
+        "dateOfBirth": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "Optional date of birth in YYYY-MM-DD format."
+        },
+        "profileStatus": {
+          "type": "string",
+          "enum": ["active"],
+          "description": "Lifecycle status of the user profile."
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["light", "dark", "system"],
+          "description": "UI theme preference."
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["INR"],
+          "description": "Display currency code."
+        },
+        "financialYear": {
+          "type": "string",
+          "enum": ["2025-26", "2024-25"],
+          "description": "Selected financial year."
+        },
+        "notifications": {
+          "type": "object",
+          "description": "Notification preference flags."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when updated."
+        }
+      },
+      "required": [
+        "uid",
+        "fullName",
+        "email",
+        "profileStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "IncomeDetails": {
+      "title": "IncomeDetails",
+      "description": "User-specific annual income details scoped by financial year.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "financialYear": {
+          "type": "string",
+          "enum": ["2025-26", "2024-25"]
+        },
+        "fullName": { "type": "string", "maxLength": 120 },
+        "age": { "type": "number" },
+        "dateOfBirth": { "type": "string", "maxLength": 20 },
+        "residentialStatus": {
+          "type": "string",
+          "enum": ["resident", "rnor", "non-resident"]
+        },
+        "taxpayerCategory": {
+          "type": "string",
+          "enum": ["individual", "senior", "super-senior"]
+        },
+        "salaryIncome": { "type": "number" },
+        "basicSalary": { "type": "number" },
+        "dearnessAllowance": { "type": "number" },
+        "houseRentAllowance": { "type": "number" },
+        "specialAllowance": { "type": "number" },
+        "otherSalaryComponents": { "type": "number" },
+        "bonus": { "type": "number" },
+        "otherSalaryIncome": { "type": "number" },
+        "interestIncome": { "type": "number" },
+        "savingsAccountInterest": { "type": "number" },
+        "fixedDepositInterest": { "type": "number" },
+        "recurringDepositInterest": { "type": "number" },
+        "rentalIncome": { "type": "number" },
+        "businessIncome": { "type": "number" },
+        "professionalIncome": { "type": "number" },
+        "capitalGains": { "type": "number" },
+        "dividendIncome": { "type": "number" },
+        "otherIncome": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "financialYear",
+        "salaryIncome",
+        "basicSalary",
+        "dearnessAllowance",
+        "houseRentAllowance",
+        "specialAllowance",
+        "bonus",
+        "otherSalaryIncome",
+        "interestIncome",
+        "rentalIncome",
+        "businessIncome",
+        "professionalIncome",
+        "capitalGains",
+        "dividendIncome",
+        "otherIncome",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DeductionDetails": {
+      "title": "DeductionDetails",
+      "description": "User-specific tax deduction and HRA exemption inputs scoped by financial year.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "financialYear": {
+          "type": "string",
+          "enum": ["2025-26", "2024-25"]
+        },
+        "section80C": { "type": "object" },
+        "section80D": { "type": "object" },
+        "section80E": { "type": "object" },
+        "section80G": { "type": "object" },
+        "section80TTA": { "type": "object" },
+        "section24B": { "type": "object" },
+        "hraDetails": { "type": "object" },
+        "otherEligibleDeductions": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "financialYear",
+        "section80C",
+        "section80D",
+        "section80E",
+        "section80G",
+        "section80TTA",
+        "section24B",
+        "hraDetails",
+        "otherEligibleDeductions",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TaxCalculation": {
+      "title": "TaxCalculation",
+      "description": "Immutable deterministic tax calculation history record owned by a taxpayer.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "calculationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "financialYear": {
+          "type": "string",
+          "enum": ["2025-26", "2024-25"]
+        },
+        "assessmentYear": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "taxpayerName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "grossTotalIncome": { "type": "number" },
+        "oldRegimeTax": { "type": "number" },
+        "newRegimeTax": { "type": "number" },
+        "recommendedRegime": {
+          "type": "string",
+          "enum": ["old", "new", "equal", "incomparable"]
+        },
+        "taxableIncomeOldRegime": { "type": "number" },
+        "taxableIncomeNewRegime": { "type": "number" },
+        "potentialSavings": { "type": "number" },
+        "inputIncome": { "type": "object" },
+        "inputDeductions": { "type": "object" },
+        "calculationDate": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "calculationId",
+        "financialYear",
+        "grossTotalIncome",
+        "oldRegimeTax",
+        "newRegimeTax",
+        "recommendedRegime",
+        "taxableIncomeOldRegime",
+        "taxableIncomeNewRegime",
+        "calculationDate"
+      ]
+    },
+    "TaxReport": {
+      "title": "TaxReport",
+      "description": "Saved tax report metadata and content generated from verified calculations.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "reportId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "reportTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "financialYear": {
+          "type": "string",
+          "enum": ["2025-26", "2024-25"]
+        },
+        "reportType": {
+          "type": "string",
+          "enum": ["optimisation", "ai-summary", "comparison"]
+        },
+        "reportContent": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50000
+        },
+        "grossTotalIncome": { "type": "number" },
+        "oldRegimeTax": { "type": "number" },
+        "newRegimeTax": { "type": "number" },
+        "recommendedRegime": {
+          "type": "string",
+          "enum": ["old", "new", "equal", "incomparable"]
+        },
+        "isSimulation": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "reportId",
+        "reportTitle",
+        "financialYear",
+        "reportType",
+        "reportContent",
+        "createdAt"
+      ]
+    },
+    "AIConversation": {
+      "title": "AIConversation",
+      "description": "User-owned Gemini AI Tax Assistant conversation history.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "conversationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "conversationTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "messages": {
+          "type": "array",
+          "description": "Bounded list of up to 80 chat message maps."
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "conversationId",
+        "conversationTitle",
+        "messages",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private profile and preferences for each authenticated user."
+    },
+    "/incomeDetails/{docId}": {
+      "schema": { "$ref": "#/entities/IncomeDetails" },
+      "description": "User income records keyed by financial year."
+    },
+    "/deductions/{docId}": {
+      "schema": { "$ref": "#/entities/DeductionDetails" },
+      "description": "User deduction and exemption records keyed by financial year."
+    },
+    "/taxCalculations/{calculationId}": {
+      "schema": { "$ref": "#/entities/TaxCalculation" },
+      "description": "Immutable history of deterministic tax calculations."
+    },
+    "/taxReports/{reportId}": {
+      "schema": { "$ref": "#/entities/TaxReport" },
+      "description": "Saved tax comparison, optimisation, and AI summary reports."
+    },
+    "/aiConversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/AIConversation" },
+      "description": "Private Gemini AI Tax Assistant conversation threads."
+    }
+  }
+}
